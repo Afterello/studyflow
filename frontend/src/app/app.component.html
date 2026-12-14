@@ -1,0 +1,285 @@
+<div class="app-shell">
+  <!-- EKRAN LOGOWANIA / REJESTRACJI -->
+  @if (!user()) {
+    <div class="auth-wrapper">
+      <div class="auth-card">
+        <div class="brand-header">
+          <div class="brand-logo">SF</div>
+          <div>
+            <h1>StudyFlow</h1>
+            <p>Hybrydowy planer studenta</p>
+          </div>
+        </div>
+
+        <div class="auth-tabs">
+          <button [class.active]="authMode() === 'login'" (click)="authMode.set('login'); errorMsg.set('')">
+            Logowanie
+          </button>
+          <button [class.active]="authMode() === 'register'" (click)="authMode.set('register'); errorMsg.set('')">
+            Rejestracja
+          </button>
+        </div>
+
+        @if (errorMsg()) {
+          <div class="alert alert-error">{{ errorMsg() }}</div>
+        }
+
+        @if (authMode() === 'login') {
+          <form (ngSubmit)="login()" class="form-stack">
+            <label>
+              Adres e-mail
+              <input type="email" [(ngModel)]="loginEmail" name="loginEmail" required placeholder="np. adam@studyflow.pl" />
+            </label>
+            <label>
+              Hasło
+              <input type="password" [(ngModel)]="loginPassword" name="loginPassword" required placeholder="Wpisz hasło" />
+            </label>
+            <button type="submit" class="btn-primary" [disabled]="loading()">
+              {{ loading() ? 'Logowanie...' : 'Zaloguj się (JWT)' }}
+            </button>
+          </form>
+          <p class="hint">Konto demo (Starosta): <strong>adam@studyflow.pl</strong> / <strong>haslo123</strong></p>
+        } @else {
+          <form (ngSubmit)="register()" class="form-stack">
+            <div class="form-row">
+              <label>
+                Imię
+                <input type="text" [(ngModel)]="regFirstName" name="regFirstName" required placeholder="Jan" />
+              </label>
+              <label>
+                Nazwisko
+                <input type="text" [(ngModel)]="regLastName" name="regLastName" required placeholder="Kowalski" />
+              </label>
+            </div>
+            <label>
+              Adres e-mail
+              <input type="email" [(ngModel)]="regEmail" name="regEmail" required placeholder="student@pwr.edu.pl" />
+            </label>
+            <label>
+              Hasło
+              <input type="password" [(ngModel)]="regPassword" name="regPassword" required placeholder="Min. 6 znaków" />
+            </label>
+            <div class="form-row">
+              <label>
+                Rola w systemie
+                <select [(ngModel)]="regRole" name="regRole">
+                  <option value="STUDENT">Student</option>
+                  <option value="STAROSTA">Starosta (Admin)</option>
+                </select>
+              </label>
+              <label>
+                Grupa zajęciowa
+                <select [(ngModel)]="regGroupId" name="regGroupId">
+                  @for (g of groups(); track g.id) {
+                    <option [value]="g.id">{{ g.name }} ({{ g.group_type }})</option>
+                  }
+                </select>
+              </label>
+            </div>
+            <button type="submit" class="btn-primary" [disabled]="loading()">
+              {{ loading() ? 'Tworzenie konta...' : 'Utwórz konto' }}
+            </button>
+          </form>
+        }
+      </div>
+    </div>
+  } @else {
+    <!-- GŁÓWNY PANEL APLIKACJI -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-logo small">SF</div>
+        <div>
+          <strong>StudyFlow</strong>
+          <span class="subtitle">Hybrydowy Harmonogram</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="user-pill">
+          <span>{{ user()!.first_name }} {{ user()!.last_name }}</span>
+          <span class="role-badge" [class.starosta]="user()!.role === 'STAROSTA'">
+            {{ user()!.role }}
+          </span>
+          @if (user()!.groups.length > 0) {
+            <span class="group-badge">{{ user()!.groups[0].name }}</span>
+          }
+        </div>
+        <button class="btn-outline" (click)="logout()">Wyloguj</button>
+      </div>
+    </header>
+
+    <main class="main-layout">
+      <!-- LEWY PANEL: FORMULARZ DODAWANIA ZADANIA -->
+      <aside class="sidebar-card">
+        <h2>Nowy termin / zadanie</h2>
+
+        @if (errorMsg()) {
+          <div class="alert alert-error">{{ errorMsg() }}</div>
+        }
+        @if (successMsg()) {
+          <div class="alert alert-success">{{ successMsg() }}</div>
+        }
+
+        <form (ngSubmit)="addTask()" class="form-stack">
+          <label>
+            Tytuł wydarzenia
+            <input type="text" [(ngModel)]="newTitle" name="newTitle" required placeholder="np. Kolokwium z Sieci 5G" />
+          </label>
+
+          <label>
+            Poziom widoczności (zasięg)
+            <select [(ngModel)]="newScope" name="newScope">
+              <option value="PRIVATE">Prywatny (tylko dla mnie)</option>
+              <option value="GROUP">Grupowy (dla podgrupy)</option>
+              @if (user()!.role === 'STAROSTA') {
+                <option value="GLOBAL">Globalny (cały rocznik)</option>
+              }
+            </select>
+          </label>
+
+          @if (newScope === 'GROUP') {
+            <label>
+              Wybierz grupę zajęciową
+              <select [(ngModel)]="newGroupId" name="newGroupId">
+                @for (g of groups(); track g.id) {
+                  <option [value]="g.id">{{ g.name }} ({{ g.group_type }})</option>
+                }
+              </select>
+            </label>
+          }
+
+          <label>
+            Przedmiot
+            <select [(ngModel)]="newSubjectId" name="newSubjectId">
+              <option value="">-- Brak / Ogólne --</option>
+              @for (s of subjects(); track s.id) {
+                <option [value]="s.id">{{ s.short_name }} – {{ s.name }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Termin (data i godzina)
+            <input type="datetime-local" [(ngModel)]="newDeadline" name="newDeadline" required />
+          </label>
+
+          <label>
+            Miejsce / Sala (opcjonalnie)
+            <input type="text" [(ngModel)]="newLocation" name="newLocation" placeholder="np. Sala D2.1 / ePortal" />
+          </label>
+
+          <label>
+            Opis
+            <textarea [(ngModel)]="newDescription" name="newDescription" rows="2" placeholder="Dodatkowe informacje..."></textarea>
+          </label>
+
+          <button type="submit" class="btn-primary">+ Dodaj do harmonogramu</button>
+        </form>
+      </aside>
+
+      <!-- PRAWY PANEL: FILTRY + LISTA / KALENDARZ -->
+      <section class="content-area">
+        <div class="toolbar">
+          <div class="filter-pills">
+            <button [class.active]="scopeFilter() === 'ALL'" (click)="scopeFilter.set('ALL')">
+              Wszystkie ({{ counts().all }})
+            </button>
+            <button class="pill-global" [class.active]="scopeFilter() === 'GLOBAL'" (click)="scopeFilter.set('GLOBAL')">
+              Globalne ({{ counts().global }})
+            </button>
+            <button class="pill-group" [class.active]="scopeFilter() === 'GROUP'" (click)="scopeFilter.set('GROUP')">
+              Grupowe ({{ counts().group }})
+            </button>
+            <button class="pill-private" [class.active]="scopeFilter() === 'PRIVATE'" (click)="scopeFilter.set('PRIVATE')">
+              Prywatne ({{ counts().private }})
+            </button>
+          </div>
+
+          <div class="view-switch">
+            <button [class.active]="viewMode() === 'list'" (click)="viewMode.set('list')">Lista</button>
+            <button [class.active]="viewMode() === 'calendar'" (click)="viewMode.set('calendar')">Kalendarz</button>
+          </div>
+        </div>
+
+        <!-- WIDOK LISTY -->
+        @if (viewMode() === 'list') {
+          <div class="task-list">
+            @if (filteredTasks().length === 0) {
+              <div class="empty-state">Brak zadań w wybranym filtrze widoczności.</div>
+            }
+
+            @for (task of filteredTasks(); track task.id) {
+              <article class="task-card" [class]="'scope-' + task.scope.toLowerCase()">
+                <div class="task-top">
+                  <div class="badges">
+                    <span class="scope-tag" [class]="'tag-' + task.scope.toLowerCase()">
+                      {{ scopeLabel(task.scope) }}
+                      @if (task.group_name) { · {{ task.group_name }} }
+                    </span>
+                    @if (task.subject_short) {
+                      <span class="subject-tag">{{ task.subject_short }}</span>
+                    }
+                  </div>
+                  <span class="deadline-chip">{{ task.deadline.slice(0, 16) }}</span>
+                </div>
+
+                <h3 [class.done-text]="task.status === 'DONE'">{{ task.title }}</h3>
+
+                @if (task.description) {
+                  <p class="task-desc">{{ task.description }}</p>
+                }
+
+                <div class="task-footer">
+                  <div class="meta-info">
+                    @if (task.location) {
+                      <span>Miejsce: {{ task.location }}</span>
+                    }
+                    <span>Autor: {{ task.author_name }}</span>
+                  </div>
+
+                  <div class="task-actions">
+                    <button class="status-btn" [class]="'st-' + task.status.toLowerCase()" (click)="cycleStatus(task)">
+                      {{ statusLabel(task.status) }}
+                    </button>
+                    <button class="delete-btn" (click)="deleteTask(task)">Usuń</button>
+                  </div>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <!-- WIDOK KALENDARZA -->
+          <div class="calendar-card">
+            <div class="calendar-header">
+              <button class="btn-outline" (click)="prevMonth()">&larr; Poprzedni</button>
+              <h2>{{ monthNames[currentMonth()] }} {{ currentYear() }}</h2>
+              <button class="btn-outline" (click)="nextMonth()">Następny &rarr;</button>
+            </div>
+
+            <div class="calendar-grid">
+              @for (wd of weekDays; track wd) {
+                <div class="cal-weekday">{{ wd }}</div>
+              }
+
+              @for (day of calendarDays(); track day.key) {
+                <div class="cal-cell" [class.empty]="!day.dayNumber" [class.today]="day.isToday">
+                  @if (day.dayNumber) {
+                    <div class="cal-day-num">{{ day.dayNumber }}</div>
+                    <div class="cal-events">
+                      @for (t of day.tasks; track t.id) {
+                        <div class="cal-event" [class]="'ev-' + t.scope.toLowerCase()" [title]="t.title + ' (' + t.deadline.slice(11, 16) + ')'">
+                          <span class="ev-time">{{ t.deadline.slice(11, 16) }}</span>
+                          {{ t.title }}
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </section>
+    </main>
+  }
+</div>
